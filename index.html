@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FH WLAN Generator</title>
+  <meta name="description" content="Generate passkey & QR Code untuk jaringan WiFi FH dengan sekali klik." />
+
+  <!-- QRCode library -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --bg-body-light: #eef3ff;
+      --bg-card-light: #ffffff;
+      --bg-card-soft-light: #f7f9ff;
+      --text-main-light: #111827;
+      --text-muted-light: #6b7280;
+      --accent-light: #2563eb;
+      --accent-soft-light: #dbeafe;
+      --danger-light: #ef4444;
+
+      --bg-body-dark: #050816;
+      --bg-card-dark: #0f172a;
+      --bg-card-soft-dark: #020617;
+      --text-main-dark: #e5e7eb;
+      --text-muted-dark: #9ca3af;
+      --accent-dark: #3b82f6;
+      --accent-soft-dark: #1d4ed8;
+      --danger-dark: #f87171;
+    }
+
+    body[data-theme="light"] {
+      --bg-body: var(--bg-body-light);
+      --bg-card: var(--bg-card-light);
+      --bg-card-soft: var(--bg-card-soft-light);
+      --text-main: var(--text-main-light);
+      --text-muted: var(--text-muted-light);
+      --accent: var(--accent-light);
+      --accent-soft: var(--accent-soft-light);
+      --danger: var(--danger-light);
+    }
+
+    body[data-theme="dark"] {
+      --bg-body: var(--bg-body-dark);
+      --bg-card: var(--bg-card-dark);
+      --bg-card-soft: var(--bg-card-soft-dark);
+      --text-main: var(--text-main-dark);
+      --text-muted: var(--text-muted-dark);
+      --accent: var(--accent-dark);
+      --accent-soft: var(--accent-soft-dark);
+      --danger: var(--danger-dark);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #a5b4fc 0, var(--bg-body) 45%),
+        radial-gradient(circle at bottom, #38bdf8 0, var(--bg-body) 55%);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      padding: 24px 12px 40px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 540px;
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.95),
+        rgba(255, 255, 255, 0.75)
+      );
+      border-radius: 28px;
+      box-shadow:
+        0 24px 60px rgba(15, 23, 42, 0.35),
+        0 0 0 1px rgba(148, 163, 184, 0.35);
+      padding: 22px 18px 24px;
+      position: relative;
+      backdrop-filter: blur(22px);
+    }
+
+    body[data-theme="dark"] .app {
+      background: linear-gradient(
+        150deg,
+        rgba(15, 23, 42, 0.96),
+        rgba(15, 23, 42, 0.88)
+      );
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(30, 64, 175, 0.4);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.1);
+      color: var(--accent);
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.3);
+    }
+
+    h1 {
+      font-size: 22px;
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    h1 span.icon {
+      font-size: 20px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .theme-toggle {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 30% 20%, #fde68a, #fbbf24);
+      box-shadow:
+        0 12px 30px rgba(245, 158, 11, 0.45),
+        0 0 0 1px rgba(251, 191, 36, 0.55);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s;
+      z-index: 10;
+    }
+
+    .theme-toggle span {
+      font-size: 26px;
+    }
+
+    body[data-theme="dark"] .theme-toggle {
+      background: radial-gradient(circle at 35% 20%, #e5e7eb, #9ca3af);
+      box-shadow:
+        0 12px 30px rgba(15, 23, 42, 0.85),
+        0 0 0 1px rgba(148, 163, 184, 0.7);
+    }
+
+    /* Visitor card */
+    .visitor-card {
+      margin-top: 8px;
+      margin-bottom: 18px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #ecfccb, #e0f2fe);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .visitor-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .visitor-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .visitor-label {
+      font-size: 11px;
+      color: #166534;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .visitor-count {
+      font-size: 18px;
+      font-weight: 800;
+      color: #14532d;
+    }
+
+    /* Section cards */
+    .section-card {
+      background: var(--bg-card-soft);
+      border-radius: 20px;
+      padding: 16px 15px 18px;
+      margin-bottom: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    body[data-theme="dark"] .section-card {
+      border-color: rgba(55, 65, 81, 0.9);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .section-title-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--accent);
+    }
+
+    .section-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Terms list */
+    .terms-list {
+      margin-top: 6px;
+      padding-left: 1.1rem;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .terms-list li span.highlight {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Form */
+    .form-group {
+      margin-top: 10px;
+      margin-bottom: 10px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .input {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.7);
+      padding: 11px 13px;
+      font-size: 14px;
+      outline: none;
+      background: var(--bg-card);
+      color: var(--text-main);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease,
+        background 0.16s;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.3);
+    }
+
+    .input[readonly] {
+      cursor: default;
+    }
+
+    .error-text {
+      font-size: 11px;
+      color: var(--danger);
+      margin-top: 4px;
+      min-height: 14px;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      border-radius: 16px;
+      border: none;
+      cursor: pointer;
+      padding: 11px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease,
+        background 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #f9fafb;
+      box-shadow:
+        0 14px 30px rgba(79, 70, 229, 0.45),
+        0 0 0 1px rgba(129, 140, 248, 0.7);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow:
+        0 8px 18px rgba(79, 70, 229, 0.45),
+        0 0 0 1px rgba(129, 140, 248, 0.7);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border-radius: 14px;
+      border: 1px dashed rgba(148, 163, 184, 0.9);
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .btn-secondary:active {
+      transform: translateY(1px);
+      opacity: 0.8;
+    }
+
+    .btn-icon {
+      font-size: 17px;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    /* QR container */
+    .qr-box {
+      margin-top: 10px;
+      border-radius: 18px;
+      border: 1px dashed rgba(148, 163, 184, 0.9);
+      background: radial-gradient(circle at top, rgba(37, 99, 235, 0.08), transparent);
+      padding: 12px 10px 14px;
+      text-align: center;
+    }
+
+    .qr-box h3 {
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .qr-placeholder {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    #qrcode {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Donation section */
+    .donation-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .donation-qr {
+      margin-top: 10px;
+      padding: 12px 10px 10px;
+      border-radius: 18px;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      background: radial-gradient(circle at top, #bbf7d0, #ecfeff);
+      text-align: center;
+    }
+
+    .donation-qr img {
+      max-width: 180px;
+      width: 100%;
+      border-radius: 16px;
+      background: #ffffff;
+    }
+
+    .donation-label {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #064e3b;
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 14px;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%) translateY(120%);
+      background: rgba(15, 23, 42, 0.96);
+      color: #e5e7eb;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow:
+        0 12px 30px rgba(15, 23, 42, 0.9),
+        0 0 0 1px rgba(148, 163, 184, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .toast-icon {
+      font-size: 15px;
+    }
+
+    @media (max-width: 480px) {
+      .app {
+        padding: 20px 14px 20px;
+        border-radius: 24px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      .visitor-card {
+        padding-inline: 11px;
+      }
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <div class="app">
+    <button class="theme-toggle" id="themeToggle" aria-label="Toggle Dark Mode">
+      <span id="themeIcon">🌙</span>
+    </button>
+
+    <!-- Header -->
+    <header class="header">
+      <div class="title-wrap">
+        <div class="badge">
+          <span class="badge-dot"></span>
+          <span>FH WLAN Tools</span>
+        </div>
+        <h1>
+          FH WLAN Generator
+          <span class="icon">📊</span>
+        </h1>
+        <p class="subtitle">
+          Generate passkey & QR Code untuk jaringan WiFi FH dengan sekali klik.
+        </p>
+      </div>
+    </header>
+
+    <!-- Visitor card -->
+    <section class="visitor-card">
+      <div class="visitor-icon">👥</div>
+      <div class="visitor-text">
+        <span class="visitor-label">Total Pengunjung</span>
+        <span class="visitor-count" id="visitorCount">0</span>
+      </div>
+    </section>
+
+    <!-- Syarat & Ketentuan -->
+    <section class="section-card">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="section-title-icon">ℹ️</div>
+          <span>Syarat & Ketentuan</span>
+        </div>
+      </div>
+      <ul class="terms-list">
+        <li>Pastikan WiFi yang digunakan berawalan <span class="highlight">"fh_"</span>.</li>
+        <li>Contoh SSID valid:
+          <span class="highlight">fh_a3880</span>,
+          <span class="highlight">fh_a3880_5g</span>, dll.
+        </li>
+        <li>Tools ini hanya berlaku untuk SSID default tertentu, bukan semua WiFi.</li>
+        <li>Jika setelah generate masih gagal connect, kemungkinan password sudah diganti.</li>
+        <li>Gunakan dengan bijak, seluruh risiko ditanggung pengguna.</li>
+      </ul>
+    </section>
+
+    <!-- Generator -->
+    <section class="section-card">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="section-title-icon">🔐</div>
+          <span>Generator Passkey + QR Code</span>
+        </div>
+      </div>
+      <p class="section-subtitle">
+        Masukkan nama WiFi FH lalu tekan <strong>Generate</strong>. Format wajib:
+        <span class="highlight">fh_xxxxxx</span> atau <span class="highlight">fh_xxxxxx_5g</span>.
+      </p>
+
+      <div class="form-group">
+        <label for="ssidInput" class="form-label">SSID (WiFi Name)</label>
+        <input
+          id="ssidInput"
+          class="input"
+          type="text"
+          autocomplete="off"
+          inputmode="latin"
+          spellcheck="false"
+        />
+        <div id="ssidError" class="error-text"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="passkeyInput" class="form-label">Passkey</label>
+        <input
+          id="passkeyInput"
+          class="input"
+          type="text"
+          readonly
+          autocomplete="off"
+        />
+      </div>
+
+      <button id="generateBtn" class="btn btn-primary">
+        <span class="btn-icon">⚙️</span>
+        <span>Generate</span>
+      </button>
+
+      <div style="height: 8px;"></div>
+
+      <button id="copyBtn" class="btn btn-secondary" disabled>
+        <span class="btn-icon">📋</span>
+        <span>Copy Passkey</span>
+      </button>
+
+      <div id="formatError" class="error-text"></div>
+
+      <div class="qr-box">
+        <h3>QR Code WiFi</h3>
+        <div id="qrcode">
+          <p class="qr-placeholder">
+            QR Code akan muncul setelah Anda berhasil generate passkey.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Donation -->
+    <section class="section-card">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="section-title-icon" style="background: rgba(16,185,129,0.16); color:#059669;">
+            💚
+          </div>
+          <span>Dukungan</span>
+        </div>
+      </div>
+      <p class="donation-text">
+        Suka dengan tools ini? Bantu saya terus berkarya dengan scan QRIS di bawah.
+        Terima kasih 🙏
+      </p>
+      <div class="donation-qr">
+        <img src="qris_ronisan_store.png" alt="QRIS RONISAN STORE" />
+        <div class="donation-label">RONISAN STORE • QRIS</div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Powered by
+      <a href="https://github.com/ronisan" target="_blank" rel="noopener">
+        github.com/ronisan
+      </a>
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast">
+    <span class="toast-icon" id="toastIcon">✅</span>
+    <span id="toastMessage">Tersalin ke clipboard</span>
+  </div>
+
+  <script>
+    // ========== THEME TOGGLE ==========
+    (function () {
+      const body = document.body;
+      const toggleBtn = document.getElementById("themeToggle");
+      const icon = document.getElementById("themeIcon");
+
+      function applyTheme(theme) {
+        body.setAttribute("data-theme", theme);
+        icon.textContent = theme === "dark" ? "☀️" : "🌙";
+      }
+
+      const savedTheme = localStorage.getItem("fh_theme");
+      if (savedTheme === "dark" || savedTheme === "light") {
+        applyTheme(savedTheme);
+      } else {
+        applyTheme("light");
+      }
+
+      toggleBtn.addEventListener("click", () => {
+        const current = body.getAttribute("data-theme") || "light";
+        const next = current === "light" ? "dark" : "light";
+        applyTheme(next);
+        localStorage.setItem("fh_theme", next);
+      });
+    })();
+
+    // ========== TOAST UTIL ==========
+    function showToast(message, type = "success") {
+      const toast = document.getElementById("toast");
+      const msg = document.getElementById("toastMessage");
+      const icon = document.getElementById("toastIcon");
+
+      msg.textContent = message;
+      icon.textContent = type === "error" ? "⚠️" : "✅";
+
+      toast.classList.add("show");
+
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2300);
+    }
+
+    // ========== VISITOR COUNTER (CounterAPI.dev) ==========
+    (function () {
+      const baseEndpoint = "https://api.counterapi.dev/v2/ronisan-wifi/fh-wlan-visitors";
+
+      async function updateVisitorCount() {
+        try {
+          // 1) Tambah 1 pengunjung
+          await fetch(baseEndpoint + "/up");
+
+          // 2) Ambil data counter
+          const res = await fetch(baseEndpoint);
+          const json = await res.json();
+
+          let count = 0;
+          if (json && json.data) {
+            if (typeof json.data.count === "number") {
+              count = json.data.count;
+            } else if (typeof json.data.up_count === "number") {
+              const up = json.data.up_count || 0;
+              const down = json.data.down_count || 0;
+              count = up - down;
+            }
+          }
+
+          const el = document.getElementById("visitorCount");
+          if (el) {
+            el.textContent = count.toLocaleString("id-ID");
+          }
+        } catch (err) {
+          console.error("Visitor counter error:", err);
+          // kalau error biarin aja
+        }
+      }
+
+      updateVisitorCount();
+    })();
+
+    // ========== GENERATOR LOGIC (PERSIS VSEC7) ==========
+    (function () {
+      const ssidInput = document.getElementById("ssidInput");
+      const passkeyInput = document.getElementById("passkeyInput");
+      const generateBtn = document.getElementById("generateBtn");
+      const copyBtn = document.getElementById("copyBtn");
+      const ssidError = document.getElementById("ssidError");
+      const formatError = document.getElementById("formatError");
+      const qrContainer = document.getElementById("qrcode");
+
+      const pairs = [
+        ['a', '5'],
+        ['b', '4'],
+        ['c', '3'],
+        ['d', '2'],
+        ['e', '1'],
+        ['f', '0'],
+        ['6', '9'],
+        ['7', '8']
+      ];
+
+      const map = {};
+      for (const [k, v] of pairs) {
+        map[k] = v;
+        map[v] = k;
+      }
+
+      function validateSSID(value) {
+        const ssid = value.trim();
+        if (!ssid) {
+          return { ok: false, message: "SSID tidak boleh kosong." };
+        }
+        if (!ssid.toLowerCase().startsWith("fh_")) {
+          return {
+            ok: false,
+            message: 'SSID harus diawali dengan "fh_". Contoh: fh_a3880 atau fh_a3880_5g.'
+          };
+        }
+        return { ok: true, message: "" };
+      }
+
+      function generatePasskeyFromSSID(input) {
+        if (!input.toLowerCase().startsWith('fh_')) return '';
+
+        const parts = input.split('_');
+        if (parts.length < 2) return '';
+
+        const middle = parts[1];
+
+        const transformed = [...middle]
+          .map(c => {
+            const m = map[c.toLowerCase()];
+            return m ?? c;
+          })
+          .join('');
+
+        return 'wlan' + transformed;
+      }
+
+      function generateQRCode(ssid, passkey) {
+        const wifiText = `WIFI:T:WPA;S:${ssid};P:${passkey};;`;
+        qrContainer.innerHTML = "";
+        const canvas = document.createElement("canvas");
+        qrContainer.appendChild(canvas);
+
+        QRCode.toCanvas(
+          canvas,
+          wifiText,
+          { width: 220, margin: 2 },
+          function (error) {
+            if (error) {
+              console.error(error);
+              qrContainer.innerHTML =
+                '<p class="qr-placeholder">Gagal membuat QR Code.</p>';
+            }
+          }
+        );
+      }
+
+      generateBtn.addEventListener("click", () => {
+        const ssid = ssidInput.value.trim();
+
+        const check = validateSSID(ssid);
+        if (!check.ok) {
+          ssidError.textContent = check.message;
+          formatError.textContent = "";
+          passkeyInput.value = "";
+          copyBtn.disabled = true;
+          qrContainer.innerHTML =
+            '<p class="qr-placeholder">QR Code akan muncul setelah Anda berhasil generate passkey.</p>';
+          return;
+        }
+
+        ssidError.textContent = "";
+        formatError.textContent = "";
+
+        const passkey = generatePasskeyFromSSID(ssid);
+        if (!passkey) {
+          formatError.textContent = "Format SSID tidak valid.";
+          passkeyInput.value = "";
+          copyBtn.disabled = true;
+          return;
+        }
+
+        passkeyInput.value = passkey;
+        copyBtn.disabled = false;
+
+        generateQRCode(ssid, passkey);
+      });
+
+      copyBtn.addEventListener("click", async () => {
+        const value = passkeyInput.value.trim();
+        if (!value) {
+          showToast("Tidak ada passkey untuk disalin.", "error");
+          return;
+        }
+
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(value);
+          } else {
+            passkeyInput.removeAttribute("readonly");
+            passkeyInput.select();
+            document.execCommand("copy");
+            passkeyInput.setAttribute("readonly", "readonly");
+            window.getSelection().removeAllRanges();
+          }
+          showToast("Passkey berhasil disalin.");
+        } catch (err) {
+          console.error("Copy error:", err);
+          showToast("Gagal menyalin passkey.", "error");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
